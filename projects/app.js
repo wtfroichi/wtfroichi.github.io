@@ -50,18 +50,19 @@
   }
 
   async function fetchMarkdownHTML(name, filePath = null) {
-    try {
-      const endpoint = filePath
-        ? `https://api.github.com/repos/${GITHUB_USER}/${name}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`
-        : `https://api.github.com/repos/${GITHUB_USER}/${name}/readme`;
-      const resp = await fetch(endpoint);
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      const md = decodeBase64Utf8(data.content);
-      return marked.parse(md);
-    } catch (e) {
-      return null;
+    const targetPath = filePath || 'README.md';
+    const branches = ['main', 'master'];
+    for (const branch of branches) {
+      try {
+        const url = `https://raw.githubusercontent.com/${GITHUB_USER}/${name}/${branch}/${targetPath}?t=${Date.now()}`;
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const buffer = await resp.arrayBuffer();
+        const md = new TextDecoder('utf-8').decode(buffer);
+        return marked.parse(md);
+      } catch (_) {}
     }
+    return null;
   }
 
   function bindInternalDocLinks(repoName) {
